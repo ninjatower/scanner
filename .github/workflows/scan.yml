@@ -1,0 +1,53 @@
+name: Setup-scanner
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"      # cirka hvert 5. minut (GitHub kan forsinke lidt)
+  workflow_dispatch:            # knappen "Run workflow" til at teste manuelt
+
+permissions:
+  contents: write               # kun til den månedlige "hold vågen"-markering
+
+concurrency:
+  group: scanner
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hent scannerens hukommelse
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: scanner-state-${{ github.run_id }}
+          restore-keys: scanner-state-
+
+      - name: Scan markederne (5m)
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TD_KEY: ${{ secrets.TD_KEY }}
+          CALL_USER: ${{ secrets.CALL_USER }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+          STATE_DIRECTORY: state
+          FRESH_BARS: "6"
+        run: python3 scanner.py --once
+
+      - name: Gem scannerens hukommelse
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: scanner-state-${{ github.run_id }}
+
+      - name: Hold GitHub vågen (en gang om måneden)
+        run: |
+          if [ ! -f .keepalive ] || [ $(( $(date +%s) - $(cat .keepalive) )) -gt 2592000 ]; then
+            date +%s > .keepalive
+            git config user.name "scanner-bot"
+            git config user.email "scanner-bot@users.noreply.github.com"
+            git add .keepalive && git commit -m "keepalive" && git push || true
+          fi
