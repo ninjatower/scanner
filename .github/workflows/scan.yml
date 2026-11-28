@@ -29,7 +29,7 @@ jobs:
       - name: Scan markederne (5m)
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
-          TD_KEY: ${{ secrets.TD_KEY }}
+          TD_KEY: ${{ secrets.TD_KEY || secrets.TG_KEY }}
           CALL_USER: ${{ secrets.CALL_USER }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
           STATE_DIRECTORY: state
