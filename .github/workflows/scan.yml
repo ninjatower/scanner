@@ -26,6 +26,25 @@ jobs:
           key: scanner-state-${{ github.run_id }}
           restore-keys: scanner-state-
 
+      - name: Tjek Telegram-bot
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          t = os.environ.get("TG_TOKEN", "")
+          if not t:
+              print("TG_TOKEN mangler"); raise SystemExit
+          for m in ("getMe", "getWebhookInfo"):
+              try:
+                  d = json.load(urllib.request.urlopen(f"https://api.telegram.org/bot{t}/{m}", timeout=15))
+                  r = d.get("result", {})
+                  if m == "getMe": print("Bot:", "@" + str(r.get("username")))
+                  else: print("Webhook sat:", bool(r.get("url")), "| ventende beskeder:", r.get("pending_update_count"))
+              except Exception as e:
+                  print(m, "fejl:", e)
+          PY
+
       - name: Scan markederne (5m)
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
